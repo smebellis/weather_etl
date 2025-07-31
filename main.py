@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 from pandas.io import sql
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.exc import SQLAlchemyError
 from typing import Union
 
 from WeatherData import Base, WeatherData
@@ -66,6 +67,11 @@ def merge_dataframe(df_main: pd.DataFrame, df_step: pd.DataFrame) -> pd.DataFram
 
 
 def main():
+
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine)
+    session = Session()
+
     response = get_weather_data(url)
     assert isinstance(response, dict)
 
@@ -79,13 +85,29 @@ def main():
     assert isinstance(df_merge, pd.DataFrame)
 
     # Convert timestamp column to datetime
-    df_merge["timestamp"] = pd.to_datetime(df_merge["timestamp"], unit="s").map(
-        lambda x: x.tz_localize("America/Denver")
-    )
+    df_merge["timestamp"] = pd.to_datetime(df_merge["timestamp"], unit="s")
 
-    breakpoint()
+    try:
 
-    Base.metadata.create_all(engine)
+        entries = [WeatherData(**row) for row in df_merge.to_dict(orient="records")]
+
+        session.add_all(entries)
+
+        session.commit()
+
+        print(f"Successfully inserted {len(entries)} rows")
+
+    except SQLAlchemyError as e:
+        session.rollback()
+        print("Database error during insert")
+        print(e.__class__.__name__, str(e))
+    except Exception as e:
+        session.rollback()
+        print("Unexpected error:")
+        print(e.__class__.__name__, str(e))
+    finally:
+
+        session.close()
 
 
 if __name__ == "__main__":
