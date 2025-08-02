@@ -1,13 +1,12 @@
 import os
+from typing import Union
 
 import pandas as pd
 import requests
 from dotenv import load_dotenv
-from pandas.io import sql
-from sqlalchemy import create_engine, text
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy import create_engine
 from sqlalchemy.exc import SQLAlchemyError
-from typing import Union
+from sqlalchemy.orm import sessionmaker
 
 from WeatherData import Base, WeatherData
 
